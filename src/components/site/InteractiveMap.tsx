@@ -5,6 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { addRoutes, createCountryMap } from "@/lib/map/country-map";
@@ -31,10 +32,25 @@ interface InteractiveMapProps {
   trips: MapPageTrip[];
   visitedCodes: string[];
   home: LatLng;
+  /**
+   * Shown instead if the interactive map cannot start, most often because
+   * the browser has WebGL (graphics acceleration) turned off or blocked.
+   */
+  fallback: ReactNode;
+}
+
+/** Whether the browser can draw the interactive map (MapLibre needs WebGL). */
+function hasWebGL(): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+  } catch {
+    return false;
+  }
 }
 
 type Projection = "mercator" | "globe";
-type Status = "loading" | "ready" | "error";
+type Status = "loading" | "ready" | "error" | "no-webgl";
 
 /**
  * The map page: visited countries filled in, a pin for every place, routes
@@ -42,7 +58,7 @@ type Status = "loading" | "ready" | "error";
  * reached and opened from the keyboard, and the list beside the map offers
  * the same trips as text. Hovering a trip in the list lights up its pins.
  */
-export function InteractiveMap({ trips, visitedCodes, home }: InteractiveMapProps) {
+export function InteractiveMap({ trips, visitedCodes, home, fallback }: InteractiveMapProps) {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -58,6 +74,12 @@ export function InteractiveMap({ trips, visitedCodes, home }: InteractiveMapProp
     const pinElements = pinsRef.current;
     let cancelled = false;
     let destroy: (() => void) | undefined;
+
+    if (!hasWebGL()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- known only in the browser
+      setStatus("no-webgl");
+      return;
+    }
 
     createCountryMap(container, { visitedCodes })
       .then((created) => {
@@ -172,15 +194,29 @@ export function InteractiveMap({ trips, visitedCodes, home }: InteractiveMapProp
           aria-label="Interactive world map. Use the trip list to browse without the map."
         />
 
-        {status !== "ready" && (
+        {status === "loading" && (
           <p className="meta absolute inset-0 grid place-items-center" role="status">
-            {status === "loading"
-              ? "Loading map…"
-              : "The map could not be loaded. The trips are listed below."}
+            Loading map…
           </p>
         )}
 
-        <div role="group" aria-label="Map projection" className="absolute left-3 top-3 flex">
+        {(status === "error" || status === "no-webgl") && (
+          // The same map as the home page, drawn without WebGL.
+          <div className="absolute inset-0 flex flex-col justify-center overflow-hidden bg-paper px-4">
+            {fallback}
+            <p className="meta mt-4 text-center" role="status">
+              {status === "no-webgl"
+                ? "This browser has graphics acceleration turned off, so the map cannot zoom or pan."
+                : "The zoomable map could not start in this browser."}
+            </p>
+          </div>
+        )}
+
+        <div
+          role="group"
+          aria-label="Map projection"
+          className={cn("absolute left-3 top-3 flex", status !== "ready" && status !== "loading" && "hidden")}
+        >
           {(["mercator", "globe"] as const).map((option) => (
             <button
               key={option}

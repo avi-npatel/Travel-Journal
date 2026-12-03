@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { InteractiveMap, type MapPageTrip } from "@/components/site/InteractiveMap";
+import { WorldMap, worldMapPins } from "@/components/site/WorldMap";
 import { countryNames } from "@/lib/countries";
 import { getPublishedTrips, getSettings } from "@/lib/data";
 import { formatTripDates } from "@/lib/dates";
@@ -51,6 +52,13 @@ export default async function MapPage() {
         trips={mapTrips}
         visitedCodes={visitedCountryCodes(trips, settings)}
         home={homePoint(settings)}
+        fallback={
+          <WorldMap
+            visitedCodes={visitedCountryCodes(trips, settings)}
+            pins={worldMapPins(trips)}
+            home={homePoint(settings)}
+          />
+        }
       />
     </>
   );

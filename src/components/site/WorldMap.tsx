@@ -2,8 +2,11 @@ import { geoNaturalEarth1, geoPath } from "d3-geo";
 import type { FeatureCollection } from "geojson";
 import Link from "next/link";
 import { getCountry } from "@/lib/countries";
+import { formatTripDates } from "@/lib/dates";
+import { mapPins } from "@/lib/geo";
+import { placePath } from "@/lib/site";
 import { COUNTRY_OUTLINES, OUTLINED_CODES } from "@/lib/map/atlas";
-import type { LatLng } from "@/lib/types";
+import type { LatLng, TripSummary } from "@/lib/types";
 
 /** One pin on the home map, linking to its trip. */
 export interface WorldMapPin {
@@ -14,6 +17,20 @@ export interface WorldMapPin {
   point: LatLng;
   /** Draw a route line from home to this pin. */
   showRoute: boolean;
+}
+
+/** Every place pin of every trip, ready for the map. */
+export function worldMapPins(trips: TripSummary[]): WorldMapPin[] {
+  return trips.flatMap((trip) => {
+    const when = formatTripDates(trip);
+    return mapPins(trip).map((pin) => ({
+      key: `${trip.id}-${pin.key}`,
+      href: placePath(trip, pin.name),
+      label: [pin.name, trip.title, when].filter(Boolean).join(" · "),
+      point: pin.point,
+      showRoute: pin.showRoute,
+    }));
+  });
 }
 
 interface WorldMapProps {
